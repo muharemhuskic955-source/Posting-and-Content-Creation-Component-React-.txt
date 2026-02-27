@@ -1,0 +1,369 @@
+import React, { useState, useEffect } from 'react';
+
+// Simple profanity filter example (expandable)
+const bannedWords = ['badword1', 'badword2', 'inappropriate'];
+
+function containsBannedWords(text) {
+  const lowerText = text.toLowerCase();
+  return bannedWords.some((word) => lowerText.includes(word));
+}
+
+// Sample friends/topics for tagging autocomplete
+const sampleFriends = ['Alice', 'Bob', 'Charlie', 'Diana', 'Eve'];
+const sampleTopics = ['React', 'JavaScript', 'Travel', 'Music', 'Sports'];
+
+function PostingContentCreation() {
+  const [text, setText] = useState('');
+  const [media, setMedia] = useState(null);
+  const [taggedFriends, setTaggedFriends] = useState([]);
+  const [taggedTopics, setTaggedTopics] = useState([]);
+  const [location, setLocation] = useState('');
+  const [privacy, setPrivacy] = useState('public');
+  const [scheduledTime, setScheduledTime] = useState('');
+  const [draft, setDraft] = useState(null);
+  const [showPreview, setShowPreview] = useState(false);
+  const [error, setError] = useState('');
+
+  // Handle media upload
+  const handleMediaChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      // Basic validation for media type
+      const validTypes = ['image/jpeg', 'image/png', 'image/gif', 'video/mp4', 'video/webm'];
+      if (!validTypes.includes(file.type)) {
+        setError('Unsupported media type. Please upload images or videos.');
+        return;
+      }
+      setError('');
+      setMedia(URL.createObjectURL(file));
+    }
+  };
+
+  // Handle tagging friends/topics (simple add on comma separated input)
+  const handleTagInput = (e, type) => {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault();
+      const value = e.target.value.trim();
+      if (!value) return;
+      if (type === 'friend' && !taggedFriends.includes(value)) {
+        setTaggedFriends((prev) => [...prev, value]);
+      }
+      if (type === 'topic' && !taggedTopics.includes(value)) {
+        setTaggedTopics((prev) => [...prev, value]);
+      }
+      e.target.value = '';
+    }
+  };
+
+  // Remove tag
+  const removeTag = (type, tag) => {
+    if (type === 'friend') {
+      setTaggedFriends((prev) => prev.filter((t) => t !== tag));
+    } else {
+      setTaggedTopics((prev) => prev.filter((t) => t !== tag));
+    }
+  };
+
+  // Save draft to localStorage
+  const saveDraft = () => {
+    const draftData = {
+      text,
+      media,
+      taggedFriends,
+      taggedTopics,
+      location,
+      privacy,
+      scheduledTime,
+    };
+    localStorage.setItem('postDraft', JSON.stringify(draftData));
+    setDraft(draftData);
+    alert('Draft saved!');
+  };
+
+  // Load draft on mount
+  useEffect(() => {
+    const savedDraft = localStorage.getItem('postDraft');
+    if (savedDraft) {
+      const draftData = JSON.parse(savedDraft);
+      setText(draftData.text || '');
+      setMedia(draftData.media || null);
+      setTaggedFriends(draftData.taggedFriends || []);
+      setTaggedTopics(draftData.taggedTopics || []);
+      setLocation(draftData.location || '');
+      setPrivacy(draftData.privacy || 'public');
+      setScheduledTime(draftData.scheduledTime || '');
+      setDraft(draftData);
+    }
+  }, []);
+
+  // Validate content before posting
+  const validateContent = () => {
+    if (!text.trim() && !media) {
+      setError('Post cannot be empty.');
+      return false;
+    }
+    if (containsBannedWords(text)) {
+      setError('Your post contains inappropriate content.');
+      return false;
+    }
+    setError('');
+    return true;
+  };
+
+  // Handle post submission
+  const handleSubmit = () => {
+    if (!validateContent()) return;
+
+    const postData = {
+      text,
+      media,
+      taggedFriends,
+      taggedTopics,
+      location,
+      privacy,
+      scheduledTime,
+      createdAt: new Date(),
+    };
+
+    // Simulate post submission
+    console.log('Post submitted:', postData);
+    alert('Post submitted successfully!');
+
+    // Clear form
+    setText('');
+    setMedia(null);
+    setTaggedFriends([]);
+    setTaggedTopics([]);
+    setLocation('');
+    setPrivacy('public');
+    setScheduledTime('');
+    setDraft(null);
+    localStorage.removeItem('postDraft');
+    setShowPreview(false);
+  };
+
+  return (
+    <div style={{ maxWidth: '600px', margin: 'auto', padding: '1rem', backgroundColor: '#fff', borderRadius: '8px', boxShadow: '0 2px 8px rgba(0,0,0,0.1)' }}>
+      <h2>Create Post</h2>
+
+      {/* Text editor */}
+      <textarea
+        placeholder="What's on your mind?"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        rows={5}
+        style={{ width: '100%', padding: '0.5rem', fontSize: '1rem', borderRadius: '4px', borderColor: '#ccc', resize: 'vertical' }}
+      />
+
+      {/* Media upload */}
+      <div style={{ marginTop: '0.5rem' }}>
+        <label>
+          Upload media (images/videos/GIFs):
+          <input type="file" accept="image/*,video/*" onChange={handleMediaChange} />
+        </label>
+        {media && (
+          <div style={{ marginTop: '0.5rem' }}>
+            {media.endsWith('.mp4') || media.endsWith('.webm') ? (
+              <video src={media} controls width="100%" style={{ borderRadius: '8px' }} />
+            ) : (
+              <img src={media} alt="Uploaded media preview" style={{ maxWidth: '100%', borderRadius: '8px' }} />
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Tagging friends */}
+      <div style={{ marginTop: '0.5rem' }}>
+        <label>Tag friends:</label>
+        <input
+          type="text"
+          placeholder="Type a friend's name and press Enter or comma"
+          onKeyDown={(e) => handleTagInput(e, 'friend')}
+          list="friends-list"
+          style={{ width: '100%', padding: '0.5rem', borderRadius: '4px', borderColor: '#ccc' }}
+        />
+        <datalist id="friends-list">
+          {sampleFriends.map((friend) => (
+            <option key={friend} value={friend} />
+          ))}
+        </datalist>
+        <div style={{ marginTop: '0.25rem' }}>
+          {taggedFriends.map((friend) => (
+            <span
+              key={friend}
+              style={{
+                display: 'inline-block',
+                backgroundColor: '#007bff',
+                color: 'white',
+                padding: '0.25rem 0.5rem',
+                borderRadius: '12px',
+                marginRight: '0.25rem',
+                cursor: 'pointer',
+              }}
+              onClick={() => removeTag('friend', friend)}
+              title="Click to remove"
+            >
+              {friend} &times;
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* Tagging topics */}
+      <div style={{ marginTop: '0.5rem' }}>
+        <label>Tag topics:</label>
+        <input
+          type="text"
+          placeholder="Type a topic and press Enter or comma"
+          onKeyDown={(e) => handleTagInput(e, 'topic')}
+          list="topics-list"
+          style={{ width: '100%', padding: '0.5rem', borderRadius: '4px', borderColor: '#ccc' }}
+        />
+        <datalist id="topics-list">
+          {sampleTopics.map((topic) => (
+            <option key={topic} value={topic} />
+          ))}
+        </datalist>
+        <div style={{ marginTop: '0.25rem' }}>
+          {taggedTopics.map((topic) => (
+            <span
+              key={topic}
+              style={{
+                display: 'inline-block',
+                backgroundColor: '#28a745',
+                color: 'white',
+                padding: '0.25rem 0.5rem',
+                borderRadius: '12px',
+                marginRight: '0.25rem',
+                cursor: 'pointer',
+              }}
+              onClick={() => removeTag('topic', topic)}
+              title="Click to remove"
+            >
+              {topic} &times;
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* Location tagging */}
+      <div style={{ marginTop: '0.5rem' }}>
+        <label>
+          Location:
+          <input
+            type="text"
+            placeholder="Add location"
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+            style={{ width: '100%', padding: '0.5rem', borderRadius: '4px', borderColor: '#ccc' }}
+          />
+        </label>
+      </div>
+
+      {/* Privacy controls */}
+      <div style={{ marginTop: '0.5rem' }}>
+        <label>
+          Privacy:
+          <select value={privacy} onChange={(e) => setPrivacy(e.target.value)} style={{ marginLeft: '0.5rem', padding: '0.25rem' }}>
+            <option value="public">Public</option>
+            <option value="friends">Friends only</option>
+            <option value="private">Only me</option>
+          </select>
+        </label>
+      </div>
+
+      {/* Scheduled posts */}
+      <div style={{ marginTop: '0.5rem' }}>
+        <label>
+          Schedule post (optional):
+          <input
+            type="datetime-local"
+            value={scheduledTime}
+            onChange={(e) => setScheduledTime(e.target.value)}
+            style={{ marginLeft: '0.5rem', padding: '0.25rem' }}
+          />
+        </label>
+      </div>
+
+      {/* Error message */}
+      {error && <p style={{ color: 'red', marginTop: '0.5rem' }}>{error}</p>}
+
+      {/* Action buttons */}
+      <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'space-between' }}>
+        <button onClick={saveDraft} style={{ padding: '0.5rem 1rem' }}>
+          Save Draft
+        </button>
+        <button onClick={() => setShowPreview(true)} style={{ padding: '0.5rem 1rem' }}>
+          Preview
+        </button>
+        <button onClick={handleSubmit} style={{ padding: '0.5rem 1rem', backgroundColor: '#007bff', color: 'white', border: 'none', borderRadius: '4px' }}>
+          Post
+        </button>
+      </div>
+
+      {/* Preview modal */}
+      {showPreview && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0,0,0,0.5)',
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            zIndex: 1000,
+          }}
+          onClick={() => setShowPreview(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{ backgroundColor: 'white', padding: '1rem', borderRadius: '8px', maxWidth: '500px', width: '100%' }}
+          >
+            <h3>Post Preview</h3>
+            <p>{text}</p>
+            {media && (
+              <div style={{ marginTop: '0.5rem' }}>
+                {media.endsWith('.mp4') || media.endsWith('.webm') ? (
+                  <video src={media} controls width="100%" style={{ borderRadius: '8px' }} />
+                ) : (
+                  <img src={media} alt="Preview media" style={{ maxWidth: '100%', borderRadius: '8px' }} />
+                )}
+              </div>
+            )}
+            {taggedFriends.length > 0 && (
+              <p>
+                <strong>Tagged friends:</strong> {taggedFriends.join(', ')}
+              </p>
+            )}
+            {taggedTopics.length > 0 && (
+              <p>
+                <strong>Tagged topics:</strong> {taggedTopics.join(', ')}
+              </p>
+            )}
+            {location && (
+              <p>
+                <strong>Location:</strong> {location}
+              </p>
+            )}
+            <p>
+              <strong>Privacy:</strong> {privacy}
+            </p>
+            {scheduledTime && (
+              <p>
+                <strong>Scheduled for:</strong> {new Date(scheduledTime).toLocaleString()}
+              </p>
+            )}
+            <button onClick={() => setShowPreview(false)} style={{ marginTop: '1rem', padding: '0.5rem 1rem' }}>
+              Close Preview
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default PostingContentCreation;
